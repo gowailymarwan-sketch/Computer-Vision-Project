@@ -1,11 +1,3 @@
-"""Method 3: Bag of Visual Words over SIFT descriptors.
-
-* Keypoints are detected and described with OpenCV SIFT on the 224x224 grey image.
-* The vocabulary is k-means (scikit-learn MiniBatchKMeans, k-means++ init, fixed seed) fitted on
-  a random subsample of at most 200 descriptors per TRAIN image only.
-* Every descriptor of an image is assigned to its nearest visual word (vectorised NumPy
-  distances) and the word counts are L1-normalised.  Images with no keypoint get all-zeros.
-"""
 from __future__ import annotations
 
 import time

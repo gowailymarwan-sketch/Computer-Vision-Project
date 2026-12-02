@@ -1,13 +1,3 @@
-"""Handcrafted descriptors implemented from scratch with NumPy.
-
-Allowed library use: OpenCV colour conversion (RGB->grey, RGB->HSV) and ``np.bincount`` for
-histogram counting.  No ready-made descriptor function (skimage.feature.*, cv2.HOGDescriptor)
-is used.
-
-Every public ``*_features`` function takes an image (RGB uint8, or grey for the texture /
-gradient families) and returns a 1-D float32 vector.  The matching ``*_names`` function returns
-one ``(name, how_computed)`` tuple per column, in the same order, for the feature dictionary.
-"""
 from __future__ import annotations
 
 import cv2

@@ -1,15 +1,3 @@
-"""Dataset access, TRAIN/VAL/TEST splits and resized-image caches for Oxford-IIIT Pet.
-
-Splits
-------
-* TRAIN / VAL : the official ``trainval.txt`` list split 80/20, stratified by breed (seed 42).
-* TEST        : the official ``test.txt`` list, untouched.
-
-The split index files are written to ``splits/{train,val,test}.txt``.  Every line is
-``<image_name> <label 0..36> <breed name>``.  Every array in ``cache/`` and ``features/`` is
-stored in exactly the row order of these files, so row ``i`` of any matrix for split ``s``
-is the image on line ``i`` of ``splits/s.txt``.
-"""
 from __future__ import annotations
 
 import time

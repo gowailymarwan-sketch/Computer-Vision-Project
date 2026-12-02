@@ -1,4 +1,3 @@
-"""Batch extraction of handcrafted features, feature-matrix I/O and the feature dictionary."""
 from __future__ import annotations
 
 import json

@@ -1,11 +1,3 @@
-"""1-NN / K-NN classifiers and evaluation metrics, NumPy only (no scikit-learn neighbours).
-
-* Every feature is standardised with TRAIN mean / std (constant features get std = 1).
-* Distances are computed for a whole batch of query images at once (matrix products);
-  the only Python loop is over query batches, never over (query, train) pairs.
-* K-NN: uniform majority vote over the K nearest TRAIN images; ties between classes are
-  broken by the nearest neighbour, i.e. the tied class whose closest member ranks first.
-"""
 from __future__ import annotations
 
 import numpy as np

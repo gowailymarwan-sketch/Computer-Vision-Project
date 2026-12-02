@@ -1,12 +1,3 @@
-"""Preprocessing implemented from scratch (NumPy).  Only colour conversion uses OpenCV.
-
-Pipeline order used everywhere:  resize -> filter -> contrast -> intensity normalisation.
-Resizing comes from the image cache (``src.data``); all other steps operate on an RGB uint8
-image and return an RGB uint8 image so every descriptor sees the same data type.
-
-Contrast and normalisation are applied to the *intensity* (V channel of HSV) only, so the
-hue of the pet is not changed and colour features stay meaningful.
-"""
 from __future__ import annotations
 
 import cv2

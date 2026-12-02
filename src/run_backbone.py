@@ -1,4 +1,3 @@
-"""Extract and cache Swin-Tiny features for all splits (python -m src.run_backbone)."""
 import json
 import os
 import warnings

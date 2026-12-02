@@ -1,12 +1,3 @@
-"""Method 2: frozen ImageNet-pretrained Vision Transformer as a feature extractor (no training).
-
-Network : Swin-Tiny (patch 4, window 7, 224x224), timm model ``swin_tiny_patch4_window7_224``
-Weights : ``ms_in1k`` (official Microsoft ImageNet-1k weights, top-1 81.2 %), via timm / HF Hub.
-Output  : the classification head is removed (``num_classes=0``); the 7x7x768 final stage map
-          goes through the model's LayerNorm and global average pooling -> one 768-d vector.
-Input   : the 224x224 square resize of each image (``cache/{split}_224.npy``), scaled to [0,1]
-          and normalised with the ImageNet mean/std.
-"""
 from __future__ import annotations
 
 import time
