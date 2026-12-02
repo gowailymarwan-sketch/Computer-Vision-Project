@@ -1,0 +1,8 @@
+{
+ "model": "swin_tiny_patch4_window7_224.ms_in1k",
+ "n_params": 27519354,
+ "threads": 4,
+ "train_s_per_img": 0.1641714469089651,
+ "val_s_per_img": 0.12886152635869424,
+ "test_s_per_img": 0.12953328440993497
+}

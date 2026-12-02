@@ -1,0 +1,110 @@
+{
+ "128x128, filter=none, contrast=none, norm=none": {
+  "config": "128x128, filter=none, contrast=none, norm=none",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 0.006138203784560218,
+  "extract_ms_per_img": 41.875893915161924,
+  "val_acc_colour": 0.125,
+  "val_acc_lbp": 0.12635869565217392,
+  "val_acc_glcm": 0.07744565217391304,
+  "val_acc_hog": 0.08152173913043478,
+  "val_acc_phog": 0.08423913043478261,
+  "val_acc_handcrafted": 0.12635869565217392
+ },
+ "128x128, filter=mean3, contrast=none, norm=none": {
+  "config": "128x128, filter=mean3, contrast=none, norm=none",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 3.9322619287185776,
+  "extract_ms_per_img": 43.04101519044944,
+  "val_acc_colour": 0.13043478260869565,
+  "val_acc_lbp": 0.13179347826086957,
+  "val_acc_glcm": 0.05570652173913043,
+  "val_acc_hog": 0.08695652173913043,
+  "val_acc_phog": 0.08288043478260869,
+  "val_acc_handcrafted": 0.12228260869565218
+ },
+ "128x128, filter=gauss1, contrast=none, norm=none": {
+  "config": "128x128, filter=gauss1, contrast=none, norm=none",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 7.130017172913421,
+  "extract_ms_per_img": 42.38018179467358,
+  "val_acc_colour": 0.12635869565217392,
+  "val_acc_lbp": 0.11684782608695653,
+  "val_acc_glcm": 0.06114130434782609,
+  "val_acc_hog": 0.08967391304347826,
+  "val_acc_phog": 0.07608695652173914,
+  "val_acc_handcrafted": 0.12092391304347826
+ },
+ "128x128, filter=median3, contrast=none, norm=none": {
+  "config": "128x128, filter=median3, contrast=none, norm=none",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 9.14316592420421,
+  "extract_ms_per_img": 42.08810622348329,
+  "val_acc_colour": 0.12635869565217392,
+  "val_acc_lbp": 0.11548913043478261,
+  "val_acc_glcm": 0.06114130434782609,
+  "val_acc_hog": 0.08831521739130435,
+  "val_acc_phog": 0.06929347826086957,
+  "val_acc_handcrafted": 0.11548913043478261
+ },
+ "128x128, filter=none, contrast=histeq, norm=none": {
+  "config": "128x128, filter=none, contrast=histeq, norm=none",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 0.6486134777293521,
+  "extract_ms_per_img": 41.86538915863545,
+  "val_acc_colour": 0.11548913043478261,
+  "val_acc_lbp": 0.12228260869565218,
+  "val_acc_glcm": 0.07472826086956522,
+  "val_acc_hog": 0.07744565217391304,
+  "val_acc_phog": 0.08423913043478261,
+  "val_acc_handcrafted": 0.12907608695652173
+ },
+ "128x128, filter=none, contrast=stretch, norm=none": {
+  "config": "128x128, filter=none, contrast=stretch, norm=none",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 0.5683993753336836,
+  "extract_ms_per_img": 41.56049845006909,
+  "val_acc_colour": 0.12364130434782608,
+  "val_acc_lbp": 0.1331521739130435,
+  "val_acc_glcm": 0.08288043478260869,
+  "val_acc_hog": 0.07201086956521739,
+  "val_acc_phog": 0.08831521739130435,
+  "val_acc_handcrafted": 0.12771739130434784
+ },
+ "128x128, filter=none, contrast=histeq, norm=intensity": {
+  "config": "128x128, filter=none, contrast=histeq, norm=intensity",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 1.1565036138484215,
+  "extract_ms_per_img": 42.38296269063342,
+  "val_acc_colour": 0.11820652173913043,
+  "val_acc_lbp": 0.11413043478260869,
+  "val_acc_glcm": 0.059782608695652176,
+  "val_acc_hog": 0.07880434782608696,
+  "val_acc_phog": 0.08967391304347826,
+  "val_acc_handcrafted": 0.12771739130434784
+ },
+ "96x96, filter=none, contrast=histeq, norm=none": {
+  "config": "96x96, filter=none, contrast=histeq, norm=none",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 0.40845002813907544,
+  "extract_ms_per_img": 26.373661846952494,
+  "val_acc_colour": 0.10461956521739131,
+  "val_acc_lbp": 0.10597826086956522,
+  "val_acc_glcm": 0.06521739130434782,
+  "val_acc_hog": 0.07472826086956522,
+  "val_acc_phog": 0.08016304347826086,
+  "val_acc_handcrafted": 0.11548913043478261
+ },
+ "64x64, filter=none, contrast=histeq, norm=none": {
+  "config": "64x64, filter=none, contrast=histeq, norm=none",
+  "n_features": 2147,
+  "preprocess_ms_per_img": 0.2564731510178915,
+  "extract_ms_per_img": 16.506597527926637,
+  "val_acc_colour": 0.11413043478260869,
+  "val_acc_lbp": 0.09375,
+  "val_acc_glcm": 0.058423913043478264,
+  "val_acc_hog": 0.08152173913043478,
+  "val_acc_phog": 0.07880434782608696,
+  "val_acc_handcrafted": 0.11277173913043478
+ }
+}

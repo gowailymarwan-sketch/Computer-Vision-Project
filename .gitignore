@@ -1,0 +1,14 @@
+# raw dataset and regenerable caches (rebuilt by the notebook)
+data/
+cache/
+*.tar
+
+# personal study notes, not part of the submission
+Milestone1_Study_Guide.pdf
+
+# Python / Jupyter / editor files
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/

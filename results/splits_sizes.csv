@@ -1,0 +1,4 @@
+split,images,breeds,min / breed,max / breed,index file
+train,2944,37,74,80,splits/train.txt
+val,736,37,19,20,splits/val.txt
+test,3669,37,88,100,splits/test.txt
