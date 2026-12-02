@@ -13,8 +13,6 @@ import cv2
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-# --------------------------------------------------------------------------- kernels
-
 
 def mean_kernel(size: int = 3) -> np.ndarray:
     return np.full((size, size), 1.0 / (size * size), np.float32)
@@ -22,15 +20,12 @@ def mean_kernel(size: int = 3) -> np.ndarray:
 
 def gaussian_kernel(sigma: float = 1.0, size: int | None = None) -> np.ndarray:
     if size is None:
-        size = 2 * int(np.ceil(2 * sigma)) + 1  # +-2 sigma
+        size = 2 * int(np.ceil(2 * sigma)) + 1
     r = size // 2
     ax = np.arange(-r, r + 1, dtype=np.float32)
     g = np.exp(-(ax**2) / (2 * sigma**2))
     k = np.outer(g, g)
     return (k / k.sum()).astype(np.float32)
-
-
-# --------------------------------------------------------------------------- filtering
 
 
 def _pad(img: np.ndarray, r: int) -> np.ndarray:
@@ -43,7 +38,7 @@ def convolve(img: np.ndarray, kernel: np.ndarray) -> np.ndarray:
     kh, kw = kernel.shape
     assert kh == kw and kh % 2 == 1
     x = _pad(img.astype(np.float32), kh // 2)
-    win = sliding_window_view(x, (kh, kw), axis=(0, 1))  # (H, W, [C], kh, kw)
+    win = sliding_window_view(x, (kh, kw), axis=(0, 1))
     out = np.tensordot(win, kernel, axes=([-2, -1], [0, 1]))
     return out
 
@@ -64,9 +59,6 @@ def median_filter(img: np.ndarray, size: int = 3) -> np.ndarray:
 
 def _to_uint8(x: np.ndarray) -> np.ndarray:
     return np.clip(np.rint(x), 0, 255).astype(np.uint8)
-
-
-# --------------------------------------------------------------------------- histograms / contrast
 
 
 def histogram(channel: np.ndarray, bins: int = 256) -> np.ndarray:
@@ -91,8 +83,8 @@ def stretch_channel(ch: np.ndarray, low_pct: float = 2.0, high_pct: float = 98.0
     """Linear contrast stretching between the low/high percentiles (found from own histogram)."""
     h = histogram(ch)
     cum = np.cumsum(h)
-    lo = int(np.searchsorted(cum, low_pct / 100.0 * ch.size, side="right"))   # first level above low %
-    hi = int(np.searchsorted(cum, high_pct / 100.0 * ch.size, side="left"))   # first level reaching high %
+    lo = int(np.searchsorted(cum, low_pct / 100.0 * ch.size, side="right"))
+    hi = int(np.searchsorted(cum, high_pct / 100.0 * ch.size, side="left"))
     if hi <= lo:
         return ch.copy()
     out = (ch.astype(np.float32) - lo) * (255.0 / (hi - lo))
@@ -125,8 +117,6 @@ def contrast_stretch(img: np.ndarray) -> np.ndarray:
 def intensity_normalise(img: np.ndarray) -> np.ndarray:
     return _apply_on_value(img, normalise_channel)
 
-
-# --------------------------------------------------------------------------- pipeline
 
 FILTERS = {
     "none": lambda x: x,

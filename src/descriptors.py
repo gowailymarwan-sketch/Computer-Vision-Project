@@ -14,10 +14,9 @@ import cv2
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-# ============================================================================ settings
-RGB_BINS = 16           # per-channel colour histogram bins
-HUE_BINS = 18           # 20 degrees per hue bin
-LBP_SETTINGS = [        # (P neighbours, radius R, grid) ; grid=1 means whole image only
+RGB_BINS = 16
+HUE_BINS = 18
+LBP_SETTINGS = [
     (8, 1.0, 1),
     (8, 1.0, 4),
     (16, 2.0, 1),
@@ -26,19 +25,16 @@ GLCM_LEVELS = 32
 GLCM_DISTANCES = (1, 2, 4)
 GLCM_ANGLES = (0, 45, 90, 135)
 GLCM_STATS = ("contrast", "homogeneity", "energy", "correlation", "entropy")
-HOG_CELLS = 8           # cells per side -> cell size = image_size / 8 (16 px at 128)
-HOG_BLOCK = 2           # block = 2x2 cells, stride 1 cell
-HOG_BINS = 9            # unsigned orientations, 20 degrees each
-POOL_GRID = 2           # pooled HOG: 2x2 regions + 1 global region
+HOG_CELLS = 8
+HOG_BLOCK = 2
+HOG_BINS = 9
+POOL_GRID = 2
 
 
 def to_gray(img: np.ndarray) -> np.ndarray:
     if img.ndim == 2:
         return img
     return cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
-
-
-# ============================================================================ Family A: colour
 
 
 def _moments(x: np.ndarray) -> np.ndarray:
@@ -89,9 +85,6 @@ def colour_names():
         w = 360 // HUE_BINS
         out.append((f"colour_hue_bin{b:02d}", f"fraction of pixels with hue in [{b*w},{(b+1)*w}) degrees ({HUE_BINS}-bin hue histogram)"))
     return out
-
-
-# ============================================================================ Family B: LBP
 
 
 def _bilinear_shift(g: np.ndarray, dy: float, dx: float, pad: int) -> np.ndarray:
@@ -166,9 +159,6 @@ def lbp_names():
     return out
 
 
-# ============================================================================ Family B: GLCM
-
-
 def glcm(q: np.ndarray, dy: int, dx: int, levels: int = GLCM_LEVELS) -> np.ndarray:
     """Symmetric, normalised grey-level co-occurrence matrix for offset (dy, dx)."""
     H, W = q.shape
@@ -228,9 +218,6 @@ def glcm_names():
     return out
 
 
-# ============================================================================ Family C: HOG
-
-
 def gradients(gray: np.ndarray):
     """Centred [-1, 0, 1] differences (edge replicated). Returns magnitude, unsigned angle in [0,180)."""
     g = np.pad(gray.astype(np.float32), 1, mode="edge")
@@ -272,8 +259,8 @@ def block_normalise(hist: np.ndarray, block: int = HOG_BLOCK, eps: float = 1e-6,
 
     Returns (n_by, n_bx, block, block, n_bins).
     """
-    win = sliding_window_view(hist, (block, block), axis=(0, 1))       # (by, bx, bins, b, b)
-    win = np.moveaxis(win, 2, -1)                                        # (by, bx, b, b, bins)
+    win = sliding_window_view(hist, (block, block), axis=(0, 1))
+    win = np.moveaxis(win, 2, -1)
     shp = win.shape
     v = win.reshape(shp[0], shp[1], -1)
     v = v / np.sqrt(np.sum(v**2, -1, keepdims=True) + eps**2)
@@ -341,8 +328,6 @@ def pooled_hog_names():
     return out
 
 
-# ============================================================================ all handcrafted
-
 FAMILIES = ("colour", "lbp", "glcm", "hog", "phog")
 NAME_FUNCS = {"colour": colour_names, "lbp": lbp_names, "glcm": glcm_names, "hog": hog_names, "phog": pooled_hog_names}
 
@@ -364,9 +349,6 @@ def handcrafted_dims() -> dict:
     return {f: len(NAME_FUNCS[f]()) for f in FAMILIES}
 
 
-# ============================================================================ visualisation helpers
-
-
 def hog_glyph_image(gray: np.ndarray, n_cells: int = HOG_CELLS, n_bins: int = HOG_BINS) -> np.ndarray:
     """Render a classic HOG 'star' image: one line per orientation bin in each cell."""
     hist = cell_histograms(gray, n_cells, n_bins)
@@ -378,7 +360,7 @@ def hog_glyph_image(gray: np.ndarray, n_cells: int = HOG_CELLS, n_bins: int = HO
         for c in range(n_cells):
             cy, cx = r * cell + cell // 2, c * cell + cell // 2
             for k in range(n_bins):
-                theta = np.deg2rad((k + 0.5) * 180 / n_bins + 90)  # edge is normal to gradient
+                theta = np.deg2rad((k + 0.5) * 180 / n_bins + 90)
                 dx, dy = np.cos(theta) * cell / 2, np.sin(theta) * cell / 2
                 cv2.line(canvas, (int(cx - dx), int(cy - dy)), (int(cx + dx), int(cy + dy)),
                          float(hist[r, c, k] / hmax), 1)

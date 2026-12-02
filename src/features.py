@@ -13,8 +13,6 @@ from . import descriptors as D
 from . import preprocessing as P
 from .data import FEAT_DIR
 
-# --------------------------------------------------------------------------- extraction
-
 
 def _extract_chunk(images: np.ndarray, cfg: dict):
     out = {f: [] for f in D.FAMILIES}
@@ -65,9 +63,6 @@ def time_families(images: np.ndarray, cfg: dict, n: int = 100) -> dict:
     return out
 
 
-# --------------------------------------------------------------------------- matrices
-
-
 def save_matrix(method: str, split: str, X: np.ndarray, y: np.ndarray | None = None):
     FEAT_DIR.mkdir(exist_ok=True)
     np.save(FEAT_DIR / f"X_{method}_{split}.npy", X.astype(np.float32))
@@ -77,9 +72,6 @@ def save_matrix(method: str, split: str, X: np.ndarray, y: np.ndarray | None = N
 
 def load_matrix(method: str, split: str):
     return np.load(FEAT_DIR / f"X_{method}_{split}.npy"), np.load(FEAT_DIR / f"y_{split}.npy")
-
-
-# --------------------------------------------------------------------------- dictionary
 
 
 def build_feature_dictionary(blocks: list[dict], path=None) -> dict:
@@ -117,9 +109,6 @@ def build_feature_dictionary(blocks: list[dict], path=None) -> dict:
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(out, fh, indent=1)
     return out
-
-
-# --------------------------------------------------------------------------- hardware
 
 
 def hardware_info() -> dict:

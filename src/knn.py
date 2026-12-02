@@ -48,7 +48,7 @@ def nearest_neighbours(Q: np.ndarray, X: np.ndarray, k: int, metric: str = "eucl
         D = pairwise_distances(Q[s:s + batch], X, metric)
         part = np.argpartition(D, k - 1, axis=1)[:, :k] if k < X.shape[0] else np.tile(np.arange(X.shape[0]), (D.shape[0], 1))
         dp = np.take_along_axis(D, part, 1)
-        order = np.lexsort((part, dp), axis=1)          # by distance, then by train index (deterministic)
+        order = np.lexsort((part, dp), axis=1)
         idx_out[s:s + batch] = np.take_along_axis(part, order, 1)
         d_out[s:s + batch] = np.take_along_axis(dp, order, 1)
     return idx_out, d_out
@@ -59,9 +59,9 @@ def majority_vote(neigh_labels: np.ndarray, n_classes: int) -> np.ndarray:
     n, K = neigh_labels.shape
     counts = np.zeros((n, n_classes), np.int64)
     np.add.at(counts, (np.repeat(np.arange(n), K), neigh_labels.ravel()), 1)
-    winners = counts == counts.max(1, keepdims=True)                     # (n, C) tied top classes
-    is_winner = np.take_along_axis(winners, neigh_labels, 1)             # (n, K) neighbour in a top class?
-    first = np.argmax(is_winner, axis=1)                                 # nearest such neighbour
+    winners = counts == counts.max(1, keepdims=True)
+    is_winner = np.take_along_axis(winners, neigh_labels, 1)
+    first = np.argmax(is_winner, axis=1)
     return neigh_labels[np.arange(n), first]
 
 
@@ -88,9 +88,6 @@ class NearestNeighbourClassifier:
     def predict(self, X: np.ndarray) -> np.ndarray:
         idx, _ = self.kneighbors(X)
         return self.predict_from_neighbours(idx, self.k)
-
-
-# ============================================================================ metrics
 
 
 def accuracy(y_true, y_pred) -> float:

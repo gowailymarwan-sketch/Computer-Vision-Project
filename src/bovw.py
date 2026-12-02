@@ -54,7 +54,7 @@ def fit_vocabulary(sample: np.ndarray, k: int, seed: int = 42) -> np.ndarray:
 def assign_words(desc: np.ndarray, centres: np.ndarray, c2: np.ndarray | None = None) -> np.ndarray:
     if c2 is None:
         c2 = (centres**2).sum(1)
-    d2 = c2[None, :] - 2.0 * desc @ centres.T            # ||d||^2 is constant per row
+    d2 = c2[None, :] - 2.0 * desc @ centres.T
     return np.argmin(d2, axis=1)
 
 
