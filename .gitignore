@@ -3,8 +3,8 @@ data/
 cache/
 *.tar
 
-# personal study notes, not part of the submission
-Milestone1_Study_Guide.pdf
+
+
 
 # Python / Jupyter / editor files
 __pycache__/
