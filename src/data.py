@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 
@@ -9,11 +10,11 @@ import pandas as pd
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = ROOT / "data"
+DATA_DIR = Path(os.environ.get("PETS_DATA_DIR", ROOT / "data"))
 IMG_DIR = DATA_DIR / "images"
 ANN_DIR = DATA_DIR / "annotations"
 SPLIT_DIR = ROOT / "splits"
-CACHE_DIR = ROOT / "cache"
+CACHE_DIR = Path(os.environ.get("PETS_CACHE_DIR", ROOT / "cache"))
 FEAT_DIR = ROOT / "features"
 RESULTS_DIR = ROOT / "results"
 FIG_DIR = RESULTS_DIR / "figures"

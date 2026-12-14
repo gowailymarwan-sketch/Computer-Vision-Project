@@ -12,3 +12,6 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 .vscode/
+
+# Milestone 2 model weights (large; kept on Google Drive)
+results/m2/checkpoints/
