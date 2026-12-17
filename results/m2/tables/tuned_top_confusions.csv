@@ -1,0 +1,9 @@
+true,predicted as,count
+american_pit_bull_terrier,staffordshire_bull_terrier,23
+staffordshire_bull_terrier,american_bulldog,16
+american_pit_bull_terrier,american_bulldog,15
+Egyptian_Mau,Bengal,14
+Birman,Ragdoll,12
+staffordshire_bull_terrier,american_pit_bull_terrier,11
+Ragdoll,Birman,11
+Maine_Coon,Ragdoll,11

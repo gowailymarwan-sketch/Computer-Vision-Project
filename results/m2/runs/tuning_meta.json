@@ -1,0 +1,43 @@
+{
+ "arch": "resnet50",
+ "n_trials": 20,
+ "seed": 42,
+ "space": {
+  "lr": [
+   "log",
+   1e-05,
+   0.001
+  ],
+  "weight_decay": [
+   "log",
+   0.001,
+   0.3
+  ],
+  "batch_size": [
+   32,
+   48,
+   64,
+   96
+  ],
+  "dropout": [
+   "uniform",
+   0.0,
+   0.5
+  ],
+  "label_smoothing": [
+   "uniform",
+   0.0,
+   0.2
+  ],
+  "aug": [
+   "weak",
+   "medium",
+   "strong"
+  ],
+  "freeze": [
+   0,
+   1,
+   2
+  ]
+ }
+}

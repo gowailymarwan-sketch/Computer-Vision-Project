@@ -1,0 +1,10 @@
+setting,value
+input,"224 x 224 (from the 256 cache), ImageNet mean / std"
+augmentation (TRAIN),"RandomResizedCrop(224, scale 0.5-1), horizontal flip, colour jitter 0.2"
+loss,"cross-entropy, label smoothing 0.1"
+optimiser,"AdamW, weight decay 0.05, batch 64, mixed precision"
+schedule,"1 warm-up epoch, then cosine decay to 0"
+epoch budget,at most 12 epochs
+early stopping,stop after 3 epochs without a better VAL accuracy; keep the best VAL weights
+head,"new linear layer, 37 outputs, dropout 0.2 before it"
+trials per model,"8: learning rate {3e-5, 1e-4, 3e-4, 1e-3} x frozen stages {0, 2}"

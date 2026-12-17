@@ -114,3 +114,12 @@ def test_augmentation_shapes():
     assert M.eval_transform()(M.hwc_to_chw(img)).shape == (3, 224, 224)
     x = M.to_input(M.hwc_to_chw(img)[None], "cpu")
     assert x.dtype == torch.float32 and abs(float(x.mean())) < 3
+
+
+def test_mcnemar_counts_and_exact_p_value():
+    from src.m2_figures import mcnemar
+
+    a = np.array([1, 1, 1, 1, 1, 0, 1], bool)
+    b = np.array([0, 0, 0, 0, 0, 0, 1], bool)
+    assert mcnemar(a, b) == (5, 0, 2 / 2 ** 5)
+    assert mcnemar(a, a) == (0, 0, 1.0)

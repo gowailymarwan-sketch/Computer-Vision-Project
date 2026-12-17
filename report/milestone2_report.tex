@@ -1,0 +1,850 @@
+% CSE480 Machine Vision -- Milestone 2 report
+% Compile with pdflatex (twice) or upload the whole report/ folder to Overleaf.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{asublue}{HTML}{0B4F7C}
+\definecolor{asugold}{HTML}{C9A93C}
+\definecolor{best}{HTML}{E3F0E3}
+\renewcommand{\thetable}{S\arabic{table}}
+% required tables keep the number used in the project brief and do not advance the S counter
+\newcommand{\reqtable}[1]{\addtocounter{table}{-1}\renewcommand{\thetable}{#1}\renewcommand{\theHtable}{req#1}}
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+\newcommand{\pct}[1]{#1\,\%}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.12}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small CSE480 Machine Vision}
+\fancyhead[R]{\small Milestone 2}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tikzset{net/.style={font=\small, node distance=0.45cm,
+  blk/.style={draw, rounded corners=2pt, align=center, minimum height=1.05cm, text width=2.75cm},
+  frz/.style={blk, fill=asublue!35}, ft/.style={blk, fill=asublue!10}, new/.style={blk, fill=green!22},
+  io/.style={draw, align=center, minimum height=1.05cm, text width=2.75cm, fill=asugold!25},
+  dim/.style={font=\scriptsize}, arr/.style={-{Stealth[length=2mm]}, thick}}}
+
+\begin{document}
+
+% ------------------------------------------------------------------ cover
+\begin{titlepage}
+\centering
+\includegraphics[width=0.42\textwidth]{figures/asu_logo.png}\par
+\vspace{0.6cm}
+{\large Ain Shams University \textbullet{} Faculty of Engineering\par}
+{\large Mechatronics Engineering Department\par}
+\vspace{1.6cm}
+{\Large\bfseries CSE480: Machine Vision\par}
+\vspace{0.5cm}
+{\color{asublue}\rule{0.8\textwidth}{1.2pt}\par}
+\vspace{0.4cm}
+{\Huge\bfseries Milestone 2\par}
+\vspace{0.4cm}
+{\color{asublue}\rule{0.8\textwidth}{1.2pt}\par}
+\vspace{1.4cm}
+{\large\bfseries Team members\par}
+\vspace{0.3cm}
+\begin{tabular}{ll}
+\toprule
+\textbf{Name} & \textbf{Student ID} \\
+\midrule
+Marwan Mohammed Hamdy Gowaily & 20P8168 \\
+Abdelrahman Reda & 21P0059 \\
+Philip Wadie & 21P0228 \\
+Ahmed Mohamed & 2000196 \\
+\bottomrule
+\end{tabular}
+\vfill
+{\large Submitted to: Eng. Mohamed Mohanna\par}
+\vspace{0.2cm}
+{\large Fall 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Summary}
+
+Milestone 2 replaces the nearest-neighbour classifiers of Milestone 1 with fine-tuned networks and adds pixel-level
+tasks on the same Oxford-IIIT Pet splits.  We fine-tune three ImageNet-pretrained classifiers with one shared recipe,
+tune the best of them with a random search, train DeepLabV3 to label every pixel as pet, background or border, and
+fine-tune Mask R-CNN to detect and segment the pet.  TRAIN is used for every fit, VAL for every decision and TEST once
+per chosen setting.
+
+\begin{table}[H]
+\centering
+\caption{Main numbers (TEST; every setting was chosen on VAL).}
+\small
+\begin{tabular}{lll}
+\toprule
+Task & Model & TEST result \\
+\midrule
+\multirow{5}{*}{Breed classification} & ConvNeXt-Tiny, fine-tuned & accuracy \pct{93.2}, macro-F1 0.930 \\
+ & ResNet-50, fine-tuned (best on VAL) & accuracy \pct{92.4}, macro-F1 0.922 \\
+ & ResNet-50 after the random search & accuracy \pct{92.3}, macro-F1 0.922 \\
+ & Swin-Tiny, fine-tuned & accuracy \pct{91.0}, macro-F1 0.909 \\
+ & Milestone 1: frozen Swin-Tiny + K-NN & accuracy \pct{90.4}, macro-F1 0.902 \\
+\midrule
+Semantic segmentation & DeepLabV3-ResNet50 & mIoU 0.812, pixel accuracy \pct{93.6} \\
+\midrule
+Instance segmentation & Mask R-CNN ResNet50-FPN & box AP 0.810, mask AP 0.828 \\
+\midrule
+\multirow{2}{*}{Pet mask, same images} & DeepLabV3 & mean IoU 0.914 \\
+ & Mask R-CNN & mean IoU 0.905 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Main finding.} Fine-tuning improves on the best Milestone 1 classifier, but by a small margin: 2.0 points for
+ResNet-50 and 2.8 for ConvNeXt-Tiny, at about two minutes of GPU training each.  The gain of the fine-tuned Swin-Tiny
+over K-NN on its own frozen features (0.6 points) is within noise.  The pretrained representation therefore
+does most of the work, and fine-tuning refines it.
+
+\paragraph{Other findings.}
+\begin{itemize}
+\item \textbf{Tuning:} 20 random trials raised VAL accuracy by one image and left TEST accuracy unchanged
+  (\pct{92.3} against \pct{92.4}).  The learning rate is the only hyper-parameter with a clear effect.
+\item \textbf{VAL is optimistic:} the classifiers lose 3 to 5 points from VAL to TEST, the segmentation models
+  almost nothing.
+\item \textbf{Segmentation:} background (IoU 0.94) and pet (0.89) are segmented well; the thin border class (0.61) limits the mIoU.
+\item \textbf{Annotation noise:} isolated labelled pixels enlarge the target box in \pct{17} of the TRAIN and VAL images but
+  only \pct{2} of the TEST images, which probably lowers box AP on VAL.
+\end{itemize}
+
+\newpage
+\section{Data and Splits}\label{sec:data}
+
+\textbf{Dataset.} Oxford-IIIT Pet: 7{,}349 colour images of 37 breeds (12 cat, 25 dog).  Milestone 2 uses the breed
+label for classification and the \emph{trimap} of every image (1 = pet, 2 = background, 3 = border) for segmentation.
+
+\textbf{Splits.} The index files of Milestone 1 are reused unchanged: the official \texttt{trainval.txt} split 80/20
+into TRAIN and VAL, stratified by breed with seed 42, and the official \texttt{test.txt} as TEST.  Every loader reads
+\texttt{splits/<split>.txt} (\texttt{name label breed}) and keeps its line order, so image $i$, mask $i$ and label $i$ always
+belong together, and TEST predictions of both milestones can be compared image by image.
+
+\begin{table}[H]
+\centering
+\caption{Split sizes and share of pixels per trimap class after resizing to 256$\times$256.}
+\begin{tabular}{lrrrrl}
+\toprule
+Split & Images & Background & Pet & Border & Index file \\
+\midrule
+TRAIN & 2{,}944 & \pct{58.6} & \pct{30.0} & \pct{11.3} & \texttt{splits/train.txt} \\
+VAL & 736 & \pct{58.8} & \pct{29.6} & \pct{11.6} & \texttt{splits/val.txt} \\
+TEST & 3{,}669 & \pct{57.7} & \pct{30.0} & \pct{12.3} & \texttt{splits/test.txt} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Resizing.} Images (area interpolation) and trimaps (nearest neighbour, so that no new class values appear) are
+resized once to 256$\times$256 and cached.  The classifiers read 224$\times$224 crops or resizes of this cache.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/m2/data_trimap_examples.png}
+\caption{TRAIN images and their trimap classes (black = background, yellow = pet, blue = border).}
+\end{figure}
+
+\textbf{Interpretation.} The border is a band around the silhouette that also covers ambiguous parts such as collars.
+It holds only about \pct{12} of the pixels, so a model can reach a high pixel accuracy while segmenting it
+badly, which is why per-class IoU is reported.
+
+\textbf{Annotation quality.} Checking the masks showed two problems in the original files.  First, 14 trimaps contain
+no pet or border pixel at all (5 TRAIN, 2 VAL, 7 TEST).  Second, many trimaps have isolated labelled specks far from the
+pet: \pct{28} of the TRAIN and VAL masks, but only \pct{6} of the TEST masks, have more than one connected region.  In
+\pct{17} of the TRAIN and VAL images (\pct{2} of TEST) extra regions of less than \pct{1} of the mask area enlarge the bounding
+box noticeably (IoU below 0.95 with the box of the largest region).  We kept the official annotation unchanged and discuss the
+effect in Section~\ref{sec:inst}.
+
+\section{Methods}
+
+\subsection{Three fine-tuned classifiers}
+The three networks come from \texttt{timm} with ImageNet-1k weights: \textbf{ResNet-50}
+(\texttt{resnet50.a1\_in1k}) as the convolutional network, \textbf{Swin-Tiny}
+(\texttt{swin\_tiny\_patch4\_window7\_224.ms\_in1k}) as the transformer, and \textbf{ConvNeXt-Tiny}
+(\texttt{convnext\_tiny.fb\_in1k}) as our choice.  Swin-Tiny is the Milestone 1 backbone, which isolates the effect of
+fine-tuning.  ConvNeXt-Tiny is a convolutional network of almost the same size as Swin-Tiny that borrows
+design choices from transformers, so the two can be compared at similar cost.  In each network the ImageNet head is replaced by
+dropout and a new linear layer with 37 outputs.
+
+\begin{table}[H]
+\centering
+\caption{Training recipe shared by the three classifiers.}
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Setting & Value and reason \\
+\midrule
+Input & 224$\times$224, ImageNet mean/std normalisation (what the pretrained weights expect) \\
+Augmentation & random resized crop (scale 0.5--1), horizontal flip, colour jitter 0.2; VAL and TEST are only resized \\
+Loss & cross-entropy with label smoothing 0.1 (reduces over-confidence between similar breeds) \\
+Optimiser & AdamW, weight decay 0.05, batch 64, mixed precision (fp16) \\
+Schedule & one warm-up epoch, then cosine decay to zero (protects the pretrained weights from the new head's first large gradients) \\
+Budget & at most 12 epochs; stop after 3 epochs without a better VAL accuracy and keep the best VAL weights \\
+Dropout & 0.2 before the new linear layer \\
+Trials & 8 per network: learning rate $\{3{\cdot}10^{-5}, 10^{-4}, 3{\cdot}10^{-4}, 10^{-3}\}\times$ frozen stages $\{0, 2\}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Freezing.} ``Frozen stages = 2'' fixes the stem and the first two of the four stages; frozen batch-normalisation layers
+also keep their ImageNet statistics.  Early stages hold general edge and texture filters, so freezing them saves time
+without changing much.  The trial with the highest VAL accuracy is chosen.
+
+\subsection{Random search on the best classifier}
+The network with the best VAL accuracy (ResNet-50) is tuned with 20 random trials (the limit is 30) over seven hyper-parameters:
+learning rate (log-uniform, $10^{-5}$ to $10^{-3}$), weight decay (log-uniform, $10^{-3}$ to 0.3), batch size
+$\{32, 48, 64, 96\}$, dropout (uniform, 0 to 0.5), label smoothing (uniform, 0 to 0.2), augmentation strength and number
+of frozen stages $\{0, 1, 2\}$.  Augmentation is weak (crop scale 0.8--1, no jitter), medium (0.5--1, jitter 0.2) or strong
+(0.25--1, jitter 0.4).  The sampler uses seed 42; schedule, epoch budget and early stopping are unchanged.  Random search
+tries 20 different values of every continuous hyper-parameter, whereas a grid of the same cost would try only two or so.
+
+\subsection{Semantic segmentation}
+We use \textbf{DeepLabV3} with a ResNet-50 encoder (torchvision, pretrained on COCO with the 21 VOC labels).
+Its dilated convolutions keep a 32$\times$32 feature map, and the ASPP module sees the pet at several scales.
+The last 1$\times$1 convolution is replaced by a new one with three outputs, the auxiliary head is removed and all layers are
+fine-tuned at 256$\times$256.  The loss is the unweighted pixel-wise cross-entropy; the optimiser is AdamW
+(weight decay $10^{-4}$, batch 16) with the same warm-up and cosine schedule and horizontal flips.  The learning rate
+$\{10^{-4}, 3{\cdot}10^{-4}, 10^{-3}\}$ and the epoch (at most 12) are chosen by VAL mIoU.  The metrics are computed from one pixel
+confusion matrix over the whole split: $\mathrm{IoU}_c = \mathrm{TP}_c / (\mathrm{TP}_c + \mathrm{FP}_c + \mathrm{FN}_c)$.
+
+\subsection{Instance segmentation}
+We use \textbf{Mask R-CNN} with a ResNet-50-FPN backbone (torchvision, COCO weights).  There is one class, \emph{pet},
+plus background, and one instance per image.
+
+\textbf{Target.} The \textbf{border pixels are merged into the pet}: the mask is pet $\cup$ border and the box is its tight bounding box.
+We merge them because the border band covers the outline of the animal (ears, fur, tail), so dropping it would shrink the pet.
+Images without any pet pixel give an empty target.
+
+\textbf{Training.} The built-in multi-task loss is the sum of five terms (RPN objectness, RPN box, box classification, box
+regression and mask).  We use SGD with momentum 0.9, weight decay $10^{-4}$, batch 8, horizontal flips, and the same
+warm-up and cosine schedule.  The learning rate $\{0.005, 0.02\}$ and the epoch (at most 8) are chosen by VAL mask AP.
+
+\textbf{Evaluation.} AP follows the COCO protocol (score-ordered greedy matching, 101-point interpolation) at IoU 0.5 and averaged
+over 0.5 to 0.95 in steps of 0.05.  We implemented it ourselves and checked it against \texttt{pycocotools} (Table~\ref{tab:apcheck}).
+
+\textbf{Comparison with the semantic model.} Both models are scored on the same TEST images as a binary pet mask, pet $\cup$ border.
+For Mask R-CNN the mask is the union of all detections with score at least 0.5.
+
+\section{Network Architectures}\label{sec:arch}
+
+Colours in all diagrams: blue = pretrained and frozen in the chosen setting, light blue = pretrained and
+fine-tuned, green = new layer, gold = input or output.  The frozen Swin-Tiny feature extractor of Milestone 1
+has the same body as Figure~\ref{fig:swin}, with every layer frozen and no head; it is described in the Milestone 1 report.
+
+\subsection{ResNet-50}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[net]
+\node[io] (in) {Input\\224$\times$224$\times$3};
+\node[frz, right=of in] (a) {7$\times$7 conv, stride 2 + max-pool};
+\node[frz, right=of a] (b) {Stage 1\\3 bottleneck blocks};
+\node[frz, right=of b] (c) {Stage 2\\4 bottleneck blocks};
+\node[ft, below=1.2cm of c] (d) {Stage 3\\6 bottleneck blocks};
+\node[ft, left=of d] (e) {Stage 4\\3 bottleneck blocks};
+\node[ft, left=of e] (f) {Global average pool};
+\node[new, left=of f] (g) {Dropout + linear\\2048$\rightarrow$37};
+\draw[arr] (in)--(a); \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d); \draw[arr] (d)--(e); \draw[arr] (e)--(f); \draw[arr] (f)--(g);
+\node[dim, above=0.05cm of a] {56$\times$56$\times$64};
+\node[dim, above=0.05cm of b] {56$\times$56$\times$256};
+\node[dim, above=0.05cm of c] {28$\times$28$\times$512};
+\node[dim, below=0.05cm of d] {14$\times$14$\times$1024};
+\node[dim, below=0.05cm of e] {7$\times$7$\times$2048};
+\node[dim, below=0.05cm of f] {2048};
+\node[dim, below=0.05cm of g] {37 breed scores};
+\end{tikzpicture}
+\caption{ResNet-50.  A bottleneck block is 1$\times$1 conv (reduce) $\rightarrow$ 3$\times$3 conv $\rightarrow$ 1$\times$1 conv
+(expand), each with batch normalisation, and the input is added to the output (residual connection).  The tuned version
+freezes only the stem and stage 1.}
+\end{figure}
+
+\subsection{Swin-Tiny}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[net]
+\node[io] (in) {Input\\224$\times$224$\times$3};
+\node[frz, right=of in] (a) {4$\times$4 patches + linear embedding};
+\node[frz, right=of a] (b) {Stage 1\\2 Swin blocks\\3 heads};
+\node[frz, right=of b] (c) {Patch merging\\Stage 2\\2 blocks, 6 heads};
+\node[ft, below=1.2cm of c] (d) {Patch merging\\Stage 3\\6 blocks, 12 heads};
+\node[ft, left=of d] (e) {Patch merging\\Stage 4\\2 blocks, 24 heads};
+\node[ft, left=of e] (f) {LayerNorm + global average pool};
+\node[new, left=of f] (g) {Dropout + linear\\768$\rightarrow$37};
+\draw[arr] (in)--(a); \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d); \draw[arr] (d)--(e); \draw[arr] (e)--(f); \draw[arr] (f)--(g);
+\node[dim, above=0.05cm of a] {56$\times$56$\times$96};
+\node[dim, above=0.05cm of b] {56$\times$56$\times$96};
+\node[dim, above=0.05cm of c] {28$\times$28$\times$192};
+\node[dim, below=0.05cm of d] {14$\times$14$\times$384};
+\node[dim, below=0.05cm of e] {7$\times$7$\times$768};
+\node[dim, below=0.05cm of f] {768};
+\node[dim, below=0.05cm of g] {37 breed scores};
+\end{tikzpicture}
+\caption{Swin-Tiny.  Each block applies LayerNorm, self-attention inside 7$\times$7 windows, LayerNorm and an MLP, with residual
+connections.  Every second block shifts the windows, so that information crosses their borders.}
+\label{fig:swin}
+\end{figure}
+
+\subsection{ConvNeXt-Tiny}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[net]
+\node[io] (in) {Input\\224$\times$224$\times$3};
+\node[frz, right=of in] (a) {4$\times$4 conv, stride 4 + LayerNorm};
+\node[frz, right=of a] (b) {Stage 1\\3 ConvNeXt blocks};
+\node[frz, right=of b] (c) {Downsample\\Stage 2\\3 blocks};
+\node[ft, below=1.2cm of c] (d) {Downsample\\Stage 3\\9 blocks};
+\node[ft, left=of d] (e) {Downsample\\Stage 4\\3 blocks};
+\node[ft, left=of e] (f) {Global average pool + LayerNorm};
+\node[new, left=of f] (g) {Dropout + linear\\768$\rightarrow$37};
+\draw[arr] (in)--(a); \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d); \draw[arr] (d)--(e); \draw[arr] (e)--(f); \draw[arr] (f)--(g);
+\node[dim, above=0.05cm of a] {56$\times$56$\times$96};
+\node[dim, above=0.05cm of b] {56$\times$56$\times$96};
+\node[dim, above=0.05cm of c] {28$\times$28$\times$192};
+\node[dim, below=0.05cm of d] {14$\times$14$\times$384};
+\node[dim, below=0.05cm of e] {7$\times$7$\times$768};
+\node[dim, below=0.05cm of f] {768};
+\node[dim, below=0.05cm of g] {37 breed scores};
+\end{tikzpicture}
+\caption{ConvNeXt-Tiny.  Each block is a 7$\times$7 depthwise conv $\rightarrow$ LayerNorm $\rightarrow$ 1$\times$1 conv
+(expand 4$\times$) $\rightarrow$ GELU $\rightarrow$ 1$\times$1 conv, with a residual connection.}
+\end{figure}
+
+\subsection{DeepLabV3-ResNet50}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[net]
+\node[io] (in) {Input\\256$\times$256$\times$3};
+\node[ft, right=of in] (a) {Stem + stage 1\\of ResNet-50};
+\node[ft, right=of a] (b) {Stage 2};
+\node[ft, right=of b] (c) {Stages 3 and 4,\\dilated (no stride)};
+\node[ft, below=1.2cm of c] (d) {ASPP: 1$\times$1 conv, 3$\times$3 at rates 12, 24, 36, image pooling};
+\node[ft, left=of d] (e) {Concatenate + 1$\times$1 conv; 3$\times$3 conv};
+\node[new, left=of e] (f) {1$\times$1 conv\\256$\rightarrow$3};
+\node[io, left=of f] (g) {Bilinear upsampling $\times$8};
+\draw[arr] (in)--(a); \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d); \draw[arr] (d)--(e); \draw[arr] (e)--(f); \draw[arr] (f)--(g);
+\node[dim, above=0.05cm of a] {64$\times$64$\times$256};
+\node[dim, above=0.05cm of b] {32$\times$32$\times$512};
+\node[dim, above=0.05cm of c] {32$\times$32$\times$2048};
+\node[dim, below=0.05cm of d] {5 branches, 256 channels};
+\node[dim, below=0.05cm of e] {32$\times$32$\times$256};
+\node[dim, below=0.05cm of f] {32$\times$32$\times$3};
+\node[dim, below=0.05cm of g] {256$\times$256$\times$3};
+\end{tikzpicture}
+\caption{DeepLabV3.  The ResNet-50 encoder replaces the strides of its last two stages by dilation, so the map stays at
+1/8 of the input size.  The decoder is the ASPP module followed by two convolutions and upsampling.}
+\end{figure}
+
+\subsection{Mask R-CNN}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[net]
+\node[io] (in) {Input\\256$\times$256$\times$3};
+\node[frz, right=of in] (a) {ResNet-50 stem + stage 1};
+\node[ft, right=of a] (b) {Stages 2 to 4};
+\node[ft, right=of b] (c) {Feature pyramid (FPN), 5 levels};
+\node[ft, below=1.6cm of c] (d) {Region proposal network (RPN)};
+\node[ft, left=of d] (e) {RoIAlign\\7$\times$7 (box)\\14$\times$14 (mask)};
+\node[ft, left=of e, yshift=0.75cm] (f) {Box head\\2 FC layers, 1024};
+\node[ft, left=of e, yshift=-0.75cm] (m) {Mask head\\4 conv layers, 256};
+\node[new, left=of f] (g) {Class (2) and box (2$\times$4) layers};
+\node[new, left=of m] (h) {Deconv + 1$\times$1 conv, 2 masks};
+\draw[arr] (in)--(a); \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d); \draw[arr] (d)--(e);
+\draw[arr] (e)--(f); \draw[arr] (e)--(m); \draw[arr] (f)--(g); \draw[arr] (m)--(h);
+\node[dim, above=0.05cm of c] {64$\times$64 to 4$\times$4, 256 ch.};
+\node[dim, below=0.05cm of d] {object proposals};
+\node[dim, below=0.05cm of h] {28$\times$28 per detection};
+\end{tikzpicture}
+\caption{Mask R-CNN.  RoIAlign crops features from the pyramid for every proposal; one head classifies and refines the box, the
+other predicts a 28$\times$28 mask that is pasted into the box at image resolution.  All backbone batch-normalisation
+layers are frozen.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Summary of the networks in their chosen setting.  Parameters in millions; size is the float32 checkpoint.}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{l l r r r >{\raggedright\arraybackslash}X}
+\toprule
+Network & Input $\rightarrow$ output & Params & Trainable & MB & Frozen / fine-tuned / new \\
+\midrule
+ResNet-50 & 224$^2$ $\rightarrow$ 37 & 23.58 & 22.14 & 95 & stem, stages 1--2 / stages 3--4 / linear head (75{,}813) \\
+ResNet-50 tuned & 224$^2$ $\rightarrow$ 37 & 23.58 & 23.36 & 95 & stem, stage 1 / stages 2--4 / linear head (75{,}813) \\
+Swin-Tiny & 224$^2$ $\rightarrow$ 37 & 27.55 & 26.35 & 110 & embedding, stages 1--2 / stages 3--4 / linear head (28{,}453) \\
+ConvNeXt-Tiny & 224$^2$ $\rightarrow$ 37 & 27.85 & 26.61 & 111 & stem, stages 1--2 / stages 3--4 / linear head (28{,}453) \\
+DeepLabV3 & 256$^2$ $\rightarrow$ 256$^2\times$3 & 39.63 & 39.63 & 159 & none / all / last 1$\times$1 conv (771) \\
+Mask R-CNN & 256$^2$ $\rightarrow$ boxes, masks & 43.92 & 43.70 & 176 & stem, stage 1, batch norm / rest / box and mask predictors \\
+Swin-Tiny (M1) & 224$^2$ $\rightarrow$ 768 & 27.52 & 0 & 110 & all / none / none (K-NN) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Protocol}
+
+\begin{table}[H]
+\centering
+\caption{What is fitted on which split.}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+Step & Fitted on & Chosen on \\
+\midrule
+Three classifiers & TRAIN (from ImageNet weights) & learning rate, frozen stages and epoch: VAL accuracy \\
+Classifier to tune & -- & highest VAL accuracy of the three \\
+Random search & TRAIN & trial and epoch: VAL accuracy \\
+DeepLabV3 & TRAIN (from COCO weights) & learning rate and epoch: VAL mIoU \\
+Mask R-CNN & TRAIN (from COCO weights) & learning rate and epoch: VAL mask AP \\
+Final evaluation & -- & TEST, once per chosen setting \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Seeds:} 42 for the splits, weight initialisation of the new heads, data order, augmentation and the random
+  search.  GPU kernels are not forced to be deterministic, so a repeated run can differ slightly.
+\item \textbf{Hardware:} Google Colab with one Tesla T4 (16 GB) and 2 CPU threads, PyTorch 2.14.1.  Milestone 1 was measured on a
+  laptop CPU (Intel i7-7600U), so CPU times of the two milestones are comparable only in order of magnitude.
+\item \textbf{Time budget:} the whole notebook took about 2 h 45 min.  Training took 158 min: 54 min for the 24 classifier trials, 42 min
+  for the 20 random-search trials, 34 min for 3 DeepLabV3 runs and 28 min for 2 Mask R-CNN runs.
+\item \textbf{Inference time:} measured on the GPU in batches (64 for classifiers, 32 for DeepLabV3, 16 for Mask R-CNN) and on the
+  Colab CPU one image at a time, the latter on a few images only, so it is a rough value.
+\item \textbf{Significance:} classifiers are compared on the same 3{,}669 TEST images with the exact McNemar test, which uses only the
+  images that exactly one of the two models gets right.  These tests describe the results; they were not used to choose anything.
+\item \textbf{Checks:} 40 unit tests cover both milestones, including the trimap mapping, box and mask IoU, hand-computed AP cases and
+  the freezing rules.  The classification and pixel metrics on TEST were recomputed on a second machine from the saved predictions and agree.
+\end{itemize}
+
+\section{Results}
+
+Tables 2.1 to 2.4 are the tables required by the project description and keep its numbering.
+Tables numbered S1, S2, \ldots{} are supporting tables.
+
+\subsection{Table 2.1: classifiers}
+
+\begin{table}[H]
+\centering
+\caption{VAL accuracy (\%) of the 8 trials of each network.  Bold = chosen.}
+\label{tab:grid2}
+\small
+\begin{tabular}{l rrrr rrrr}
+\toprule
+ & \multicolumn{4}{c}{No frozen stage, learning rate} & \multicolumn{4}{c}{2 frozen stages, learning rate} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Network & $3{\cdot}10^{-5}$ & $10^{-4}$ & $3{\cdot}10^{-4}$ & $10^{-3}$ & $3{\cdot}10^{-5}$ & $10^{-4}$ & $3{\cdot}10^{-4}$ & $10^{-3}$ \\
+\midrule
+ResNet-50 & 74.59 & 95.24 & 96.47 & 96.20 & 78.67 & 94.84 & \textbf{96.88} & 96.47 \\
+Swin-Tiny & 94.97 & 94.70 & 95.38 & 92.80 & 95.11 & 95.24 & \textbf{95.79} & 93.48 \\
+ConvNeXt-Tiny & 91.98 & 95.79 & 94.29 & 92.39 & 91.71 & \textbf{96.47} & 96.33 & 95.52 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Interpretation.} All three networks exceed \pct{95} on VAL, and the best trial of each has two frozen stages.  The gain over the
+best unfrozen trial is small (0.4 to 0.7 points), but freezing also makes an epoch cheaper (about a quarter less time for ResNet-50).
+The best learning rate depends on the network: ResNet-50 reaches only \pct{75} to \pct{79} at $3{\cdot}10^{-5}$, where it
+has not converged after 12 epochs, while Swin-Tiny already reaches \pct{95} there and becomes worse at $10^{-3}$.
+
+\begin{table}[H]
+\centering
+\reqtable{2.1}
+\caption{The fine-tuned classifiers and the best Milestone 1 K-NN.  Accuracy in \%, F1 = macro-F1.  Training time is for the chosen
+trial.  The Milestone 1 CPU time comes from a different machine; its size includes the stored TRAIN features.}
+\label{tab:cls}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l rrr rr r rr}
+\toprule
+ & VAL & \multicolumn{2}{c}{TEST} & Params & Size & Training & \multicolumn{2}{c}{Inference (ms/img)} \\
+\cmidrule(lr){3-4}\cmidrule(lr){8-9}
+Model & acc. & acc. & F1 & (M) & (MB) & (min) & GPU & CPU \\
+\midrule
+ResNet-50 & 96.88 & 92.40 & 0.922 & 23.6 & 95 & 1.9 & 3.0 & 159 \\
+Swin-Tiny & 95.79 & 91.01 & 0.909 & 27.5 & 110 & 1.5 & 4.1 & 167 \\
+ConvNeXt-Tiny & 96.47 & 93.16 & 0.930 & 27.8 & 111 & 2.0 & 3.7 & 153 \\
+ResNet-50, tuned & 97.01 & 92.34 & 0.922 & 23.6 & 95 & 2.0 & 3.0 & 164 \\
+\midrule
+M1: Swin-Tiny + K-NN & 91.58 & 90.41 & 0.902 & 27.5 & 119 & -- & -- & 141 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Interpretation.} ConvNeXt-Tiny has the best TEST accuracy (\pct{93.2}), followed by ResNet-50 (\pct{92.4}) and
+Swin-Tiny (\pct{91.0}).  On VAL the order of the first two is reversed, by 3 images out of 736.  Choosing
+ResNet-50 for tuning was therefore a close call, but it is the choice the protocol requires: switching to ConvNeXt-Tiny after
+seeing TEST would be a decision made on TEST.  The costs are nearly equal: all three train in about two minutes and
+take 3 to 4 ms per image on the GPU.  ResNet-50 is the smallest and, on the GPU, the fastest.
+
+\begin{table}[H]
+\centering
+\caption{Paired comparison on TEST (exact McNemar test).  The middle columns count images that only one model gets right.}
+\label{tab:mcnemar}
+\small
+\begin{tabular}{ll rr rr}
+\toprule
+A & B & Only A & Only B & A $-$ B (points) & $p$ \\
+\midrule
+ConvNeXt-Tiny & ResNet-50 & 109 & 81 & $+0.8$ & 0.05 \\
+ConvNeXt-Tiny & Swin-Tiny & 173 & 94 & $+2.2$ & $<0.001$ \\
+ResNet-50 & Swin-Tiny & 171 & 120 & $+1.4$ & 0.003 \\
+ResNet-50 tuned & ResNet-50 & 74 & 76 & $-0.1$ & 0.93 \\
+ResNet-50 & M1: Swin-Tiny + K-NN & 182 & 109 & $+2.0$ & $<0.001$ \\
+ConvNeXt-Tiny & M1: Swin-Tiny + K-NN & 204 & 103 & $+2.8$ & $<0.001$ \\
+Swin-Tiny & M1: Swin-Tiny + K-NN & 187 & 165 & $+0.6$ & 0.26 \\
+ResNet-50 tuned & M1: Swin-Tiny + K-NN & 195 & 124 & $+1.9$ & $<0.001$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Interpretation.} ResNet-50 and ConvNeXt-Tiny are clearly better than the Milestone 1 K-NN.  Fine-tuned Swin-Tiny is \emph{not}
+significantly better than K-NN on the frozen features of the same network: ImageNet already contains many cat and dog breeds, so
+fine-tuning on 80 TRAIN images per breed adds little to these features.  The advantage of ConvNeXt-Tiny over ResNet-50 is borderline
+($p \approx 0.05$, one of eight comparisons), so we do not claim a winner between them.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/m2/cls_training_curves.png}
+\caption{Training (blue) and validation (orange) curves of every trial; bold = chosen trial.}
+\end{figure}
+
+\textbf{Interpretation.} The chosen trials reach over \pct{90} VAL accuracy within two or three epochs and then flatten, so 12 epochs
+are enough.  The VAL loss lies below the TRAIN loss because the TRAIN loss includes label smoothing, augmentation and dropout while the
+VAL loss does not; the two are not directly comparable.  TRAIN accuracy approaches \pct{100} while VAL accuracy stays near \pct{96}:
+the networks fit TRAIN almost completely, but the VAL loss hardly rises, so the over-fitting is mild.  The slow pale
+curves belong to the lowest learning rate.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/m2/cls_confusion_matrices.png}
+\caption{Row-normalised TEST confusion matrices (37 breeds in the same order).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/m2/cls_confusion_tuned.png}
+\caption{TEST confusion matrix of the tuned ResNet-50 (image counts).}
+\label{fig:cm}
+\end{figure}
+
+\textbf{Interpretation.} All matrices have a strong diagonal and similar weak spots, including the K-NN.  Errors stay inside groups
+of look-alike breeds: American pit bull terrier $\rightarrow$ Staffordshire bull terrier (23 images), Staffordshire bull terrier
+$\rightarrow$ American bulldog (16), Egyptian Mau $\rightarrow$ Bengal (14), and Birman and Ragdoll in both directions (12 and 11).
+The two bull terriers are by far the hardest (\pct{53} and \pct{64} correct), while five breeds have no error at all.  Only 8 of the 281
+errors confuse a cat with a dog.  126 TEST images are misclassified by all three grid-chosen networks, which suggests that these images are
+hard in themselves rather than for one architecture.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/m2/cls_predictions.png}
+\caption{TEST predictions of the tuned ResNet-50 next to the true breed: 6 random correct images (green) and 12 random errors (red).
+Errors are over-represented on purpose.}
+\end{figure}
+
+\textbf{Interpretation.} The errors are understandable: Ragdoll and Birman share the same coat pattern and blue eyes, the Egyptian Mau and
+the Bengal are both spotted, and the Russian Blue and the British Shorthair shown here are both solid grey.  Telling them apart needs details
+such as paw colour or head shape, which are small or hidden at 224$\times$224.
+
+\subsection{Table 2.4: hyper-parameter tuning}
+
+\begin{table}[H]
+\centering
+\reqtable{2.4}
+\caption{All 20 random-search trials on ResNet-50, sorted by VAL accuracy (\%).  WD = weight decay, LS = label smoothing.}
+\label{tab:tune}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{r rrrrrlr rrr}
+\toprule
+Trial & LR & WD & Batch & Dropout & LS & Augment. & Frozen & Epoch & VAL acc. & min \\
+\midrule
+\rowcolor{best} 4 & $8.7{\cdot}10^{-4}$ & 0.1631 & 64 & 0.10 & 0.093 & strong & 1 & 9 & 97.01 & 2.0 \\
+8 & $4.6{\cdot}10^{-4}$ & 0.0985 & 96 & 0.14 & 0.136 & medium & 1 & 11 & 96.47 & 2.0 \\
+1 & $3.3{\cdot}10^{-4}$ & 0.0885 & 96 & 0.06 & 0.090 & medium & 1 & 9 & 96.33 & 2.0 \\
+2 & $7.1{\cdot}10^{-4}$ & 0.0393 & 48 & 0.22 & 0.045 & strong & 0 & 10 & 96.33 & 2.6 \\
+19 & $2.7{\cdot}10^{-4}$ & 0.0130 & 96 & 0.14 & 0.019 & medium & 2 & 8 & 96.33 & 1.7 \\
+13 & $5.1{\cdot}10^{-4}$ & 0.0038 & 48 & 0.03 & 0.056 & strong & 0 & 10 & 96.20 & 2.6 \\
+7 & $2.2{\cdot}10^{-4}$ & 0.0121 & 32 & 0.42 & 0.140 & weak & 0 & 4 & 96.06 & 1.5 \\
+14 & $2.1{\cdot}10^{-4}$ & 0.0240 & 64 & 0.33 & 0.081 & strong & 1 & 8 & 96.06 & 1.8 \\
+18 & $8.4{\cdot}10^{-4}$ & 0.1781 & 48 & 0.13 & 0.194 & strong & 0 & 9 & 96.06 & 2.6 \\
+0 & $3.5{\cdot}10^{-4}$ & 0.0122 & 48 & 0.35 & 0.019 & strong & 1 & 4 & 95.92 & 1.2 \\
+10 & $3.6{\cdot}10^{-4}$ & 0.0137 & 64 & 0.07 & 0.023 & medium & 1 & 4 & 95.92 & 1.2 \\
+12 & $1.3{\cdot}10^{-4}$ & 0.0057 & 64 & 0.22 & 0.043 & weak & 0 & 10 & 95.52 & 2.4 \\
+11 & $8.8{\cdot}10^{-5}$ & 0.0251 & 64 & 0.38 & 0.127 & medium & 1 & 10 & 93.89 & 2.0 \\
+17 & $4.0{\cdot}10^{-5}$ & 0.0364 & 48 & 0.18 & 0.018 & medium & 0 & 12 & 87.64 & 2.6 \\
+6 & $5.5{\cdot}10^{-5}$ & 0.0146 & 96 & 0.06 & 0.095 & weak & 0 & 10 & 87.23 & 2.4 \\
+9 & $2.5{\cdot}10^{-5}$ & 0.0010 & 32 & 0.39 & 0.133 & medium & 2 & 12 & 81.52 & 2.0 \\
+5 & $2.0{\cdot}10^{-5}$ & 0.0492 & 32 & 0.37 & 0.194 & medium & 0 & 12 & 72.55 & 2.7 \\
+15 & $2.2{\cdot}10^{-5}$ & 0.0011 & 96 & 0.05 & 0.144 & strong & 1 & 11 & 42.93 & 2.0 \\
+16 & $2.1{\cdot}10^{-5}$ & 0.0174 & 96 & 0.35 & 0.089 & weak & 0 & 12 & 35.33 & 2.4 \\
+3 & $1.3{\cdot}10^{-5}$ & 0.1122 & 64 & 0.32 & 0.152 & strong & 1 & 11 & 25.95 & 2.0 \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\normalsize Chosen: trial 4.  \textbf{TEST, evaluated once: accuracy \pct{92.34}, macro-F1 0.922.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/m2/tuning_val_acc_vs_hparams.png}
+\caption{VAL accuracy against each tuned hyper-parameter.  Colour = learning rate; red circle = chosen trial.}
+\end{figure}
+
+\textbf{Interpretation.} The learning rate explains almost everything.  All 12 trials above $10^{-4}$ reach \pct{95.5} to
+\pct{97.0}, while the five trials below $3{\cdot}10^{-5}$ end between \pct{26} and \pct{82} because the model cannot converge in 12 epochs.
+In the other panels the low points are all dark, so they are explained by the learning rate and not by the hyper-parameter on the
+axis.  Once the learning rate is adequate, the remaining six hyper-parameters move accuracy by at most 1.5 points (11 images), too little to
+rank them with one run per setting.  The chosen trial combines a high learning rate with strong augmentation, high weight decay and one
+frozen stage.  It beats the grid-chosen ResNet-50 by one VAL image (714 against 713 of 736) and is equal on TEST (2 images fewer,
+$p = 0.93$): the default recipe was already on the plateau.
+
+\subsection{Table 2.2: semantic segmentation}
+
+\begin{table}[H]
+\centering
+\reqtable{2.2}
+\caption{DeepLabV3-ResNet50: the settings tried on VAL and the chosen setting on VAL and TEST.  Per-class IoU was computed for the chosen
+setting only.}
+\label{tab:seg}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll rr rrr r}
+\toprule
+ & & & Pixel & \multicolumn{3}{c}{IoU per class} & Training \\
+\cmidrule(lr){5-7}
+Setting & Split & mIoU & acc. & background & pet & border & (min) \\
+\midrule
+LR $10^{-4}$, epoch 11 & VAL & 0.812 & \pct{93.8} & -- & -- & -- & 11.4 \\
+\rowcolor{best} LR $3{\cdot}10^{-4}$, epoch 11 & VAL & \textbf{0.813} & \pct{93.9} & 0.947 & 0.896 & 0.597 & 11.3 \\
+LR $10^{-3}$, epoch 11 & VAL & 0.802 & \pct{93.4} & -- & -- & -- & 11.3 \\
+\midrule
+\rowcolor{best} Chosen, once & TEST & \textbf{0.812} & \pct{93.6} & 0.941 & 0.888 & 0.608 & \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+Inference: 5.8 ms per image on the T4, about 1.05 s on the Colab CPU.
+\end{table}
+
+\textbf{Interpretation.} VAL and TEST agree (mIoU 0.813 and 0.812), so the model generalises well.  Background and pet are segmented
+reliably, but the border reaches only 0.61.  The border is a thin band: shifting it by a pixel or two changes a large share of its
+area, whereas the same shift hardly matters for the pet.  Its position is also partly a choice of the annotator, and the network predicts
+at 32$\times$32 before upsampling, which smooths fine outlines.  The two smaller learning rates are practically equal (difference 0.001).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/m2/seg_training_curves.png}
+\caption{DeepLabV3: training loss and VAL mIoU for each learning rate.}
+\end{figure}
+
+\textbf{Interpretation.} The VAL mIoU is already 0.77 after one epoch at $10^{-4}$, thanks to the COCO weights, and flattens after about
+epoch 8.  The largest learning rate starts much lower (0.68), probably because it disturbs the pretrained weights, and never catches up.  The last
+epochs change the mIoU by less than 0.002, so more training would bring little.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/m2/seg_predictions.png}
+\caption{Semantic segmentation of six random TEST images: image, ground truth and prediction.}
+\end{figure}
+
+\textbf{Interpretation.} The silhouettes match the ground truth closely.  The model even reproduces the habit of labelling collars and
+harnesses as border (japanese chin, American bulldog).  Errors are found on thin parts: the Bengal's legs merge into one shape, and corners
+are rounded.
+
+\subsection{Table 2.3: instance segmentation}\label{sec:inst}
+
+\begin{table}[H]
+\centering
+\reqtable{2.3}
+\caption{Mask R-CNN: the settings tried on VAL and the chosen setting on TEST.  AP is averaged over IoU 0.5 to 0.95.}
+\label{tab:inst}
+\small
+\begin{tabular}{ll rr rr r}
+\toprule
+ & & \multicolumn{2}{c}{Box} & \multicolumn{2}{c}{Mask} & Training \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Setting & Split & AP$_{50}$ & AP & AP$_{50}$ & AP & (min) \\
+\midrule
+\rowcolor{best} LR 0.005, epoch 8 & VAL & 0.982 & 0.760 & 0.989 & \textbf{0.833} & 14.4 \\
+LR 0.02, epoch 8 & VAL & 0.983 & 0.755 & 0.989 & 0.829 & 13.8 \\
+\midrule
+\rowcolor{best} Chosen, once & TEST & 0.986 & \textbf{0.810} & 0.987 & \textbf{0.828} & \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+Inference: 12.1 ms per image on the T4, about 0.78 s on the Colab CPU.
+\end{table}
+
+\textbf{Interpretation.} At IoU 0.5 nearly every pet is found (AP 0.99); the stricter average shows how precise the outlines are.  Two
+results look unusual at first.  Box AP is \emph{lower} than mask AP, and box AP is \emph{higher} on TEST (0.81) than on VAL (0.76).  The
+annotation specks described in Section~\ref{sec:data} are a likely cause of both.  One stray pixel in a corner hardly changes the mask but
+stretches the target box across the image.  This affects \pct{17} of the VAL images and only \pct{2} of the TEST images, so a correct box is
+more often counted as imprecise on VAL.
+
+\begin{table}[H]
+\centering
+\caption{Our AP code against \texttt{pycocotools} on the first 300 VAL images.}
+\label{tab:apcheck}
+\begin{tabular}{lrrrr}
+\toprule
+ & Box AP$_{50}$ & Box AP & Mask AP$_{50}$ & Mask AP \\
+\midrule
+\texttt{pycocotools} & 0.9859 & 0.7817 & 0.9899 & 0.8384 \\
+Our code & 0.9859 & 0.7807 & 0.9899 & 0.8384 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Interpretation.} The two implementations agree to within 0.001, so the AP values can be trusted.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/m2/inst_training_curves.png}
+\caption{Mask R-CNN: multi-task training loss with two of its parts, and VAL AP per epoch.}
+\end{figure}
+
+\textbf{Interpretation.} The mask loss is the largest part of the total.  The classification loss is small from the start, as expected
+from COCO weights, which already cover cats and dogs.  Both learning rates converge to nearly the same AP, the smaller one faster.  The best
+epoch is the last one allowed, but the mask AP gains less than 0.001 from epoch 7 to 8, so the budget was sufficient.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/m2/inst_predictions.png}
+\caption{Mask R-CNN on 12 random TEST images: ground truth (green) and prediction (red).  The rectangles are the bounding boxes of the two
+masks.}
+\end{figure}
+
+\textbf{Interpretation.} The predicted outlines follow the animals closely.  They are smoother than the ground truth and cut off protruding
+parts, as in the first samoyed image.  The havanese image shows the annotation problem: its green box reaches the top-left
+corner of the image although the dog does not.
+
+\subsection{Semantic against instance model}
+
+\begin{table}[H]
+\centering
+\caption{Pet mask (pet $\cup$ border) of the two models on the same 3{,}669 TEST images.}
+\label{tab:petiou}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Mean IoU & Median IoU & IoU over all pixels & Images with IoU $>0.9$ \\
+\midrule
+\rowcolor{best} DeepLabV3 & \textbf{0.914} & 0.931 & 0.919 & \pct{76.1} \\
+Mask R-CNN & 0.905 & 0.921 & 0.909 & \pct{71.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/m2/pet_iou_examples.png}
+\caption{The TEST images with the largest differences: semantic model better (left three) and instance model better (right three).}
+\end{figure}
+
+\textbf{Interpretation.} The semantic model is slightly more accurate: it has the higher IoU on \pct{72} of the images, and 0.009 more on
+average.  A likely reason is that Mask R-CNN draws each mask on a 28$\times$28 grid and stretches it to the box, which blurs the outline of a
+large pet.  The extreme cases show how the models fail.  Mask R-CNN works all or nothing: in 4 TEST images it has no detection above 0.5 and returns
+an empty mask.  DeepLabV3 always returns something but can spread into the background (the snow behind the english setter, the brown post under the
+Sphynx), because it classifies pixels without a notion of one object.  For one pet per image the semantic model is sufficient and, on the GPU,
+twice as fast; Mask R-CNN is needed when pets must be counted or separated.  The 7 TEST images with an empty trimap count against both models.
+
+\subsection{Accuracy versus cost for both milestones}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/m2/accuracy_vs_cost_both.png}
+\caption{Left: TEST accuracy against time per image for every chosen configuration of both milestones.  Right: VAL accuracy against
+training time for all 44 classifier trials.}
+\end{figure}
+
+\textbf{Interpretation.} Three groups appear.  The handcrafted features and BoVW are cheap but below \pct{10}.  The frozen backbone with K-NN
+reaches \pct{90} at about 140 ms on a CPU.  The fine-tuned networks add 1 to 3 points at a similar CPU cost, because both need one
+forward pass through a network of similar size, and a GPU cuts this to 3 to 4 ms.  CPU times come from two machines and GPU times from batches,
+so only large ratios are meaningful.  On the right, training longer does not mean better accuracy: the weak trials took as long as the good ones and
+differ in learning rate.
+
+\section{Discussion}
+
+\paragraph{What worked.} Transfer learning: every network starts from pretrained weights and needs only 2 to 14 minutes of GPU time.  One
+shared recipe was enough for three different architectures once the learning rate was adapted.  The segmentation models generalise from VAL
+to TEST almost without loss.
+
+\paragraph{What did not work, and why.}
+\begin{itemize}
+\item The random search did not improve TEST accuracy.  The grid had already found the plateau, and VAL is too small to resolve the
+  remaining differences.
+\item Fine-tuning Swin-Tiny gave no significant gain over K-NN on its frozen features.
+\item The border class stays at IoU 0.61, and the two bull terriers at about \pct{50} to \pct{70} accuracy for every network.
+\end{itemize}
+
+\paragraph{The gap between VAL and TEST.} ResNet-50 falls from \pct{96.9} to \pct{92.4}, Swin-Tiny from \pct{95.8} to \pct{91.0} and
+ConvNeXt-Tiny from \pct{96.5} to \pct{93.2}.  This is too large for chance alone (the standard error of VAL accuracy is about 0.7 points).
+Two causes may contribute.  The reported VAL value is the best of many trials and epochs, which makes it optimistic.  VAL images are
+also more similar to TRAIN: with the Milestone 1 features, \pct{9.0} of the VAL images have a TRAIN image with cosine similarity above 0.9,
+against \pct{5.7} of the TEST images.  We did not measure how much each cause contributes.  TEST is the number to trust.
+
+\paragraph{Accuracy versus cost.} If a GPU is available, fine-tuning is clearly worth two minutes of training.  Without one, the Milestone 1
+pipeline remains attractive: no training, a similar inference cost and 2 to 3 points less accuracy than the best networks.  Among the networks,
+ResNet-50 is the smallest and ConvNeXt-Tiny the most accurate on TEST.
+
+\paragraph{Limitations.}
+\begin{itemize}
+\item Every setting was trained once with one seed, so differences of a few tenths of a point between settings are within noise.
+\item Each VAL image is worth \pct{0.14}; the choice of ResNet-50 over ConvNeXt-Tiny rested on 3 images.
+\item The box targets contain annotation specks.  Keeping only the large connected regions would give cleaner boxes; we noticed this only
+  after the TEST evaluation and therefore report the original protocol.
+\item Images are squashed to a square, which changes the proportions of the animals, and 256$\times$256 is far below the default
+  resolution of Mask R-CNN (800 pixels on the short side).
+\item Each image has one target instance, so the separation of several pets was not tested.
+\end{itemize}
+
+\section{Individual Contributions}
+The work is divided in the order of this report; each member is responsible for the part listed.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.27\textwidth}}
+\toprule
+Member & Part & Report \\
+\midrule
+Marwan Mohammed Hamdy Gowaily (20P8168) & Data, splits, masks and augmentation; ResNet-50 and layer freezing & Data and Splits; ResNet-50 architecture; ResNet-50 in Table 2.1 \\
+\addlinespace
+Abdelrahman Reda (21P0059) & Swin-Tiny and ConvNeXt-Tiny; training loop; comparison of all classifiers with Milestone 1 & Swin-Tiny and ConvNeXt-Tiny architectures; rest of Table 2.1, confusion matrices, McNemar test \\
+\addlinespace
+Philip Wadie (21P0228) & Random search; semantic segmentation with DeepLabV3 & DeepLabV3 architecture; Tables 2.4 and 2.2 \\
+\addlinespace
+Ahmed Mohamed (2000196) & Instance segmentation with Mask R-CNN; semantic against instance model; accuracy versus cost & Mask R-CNN architecture; Table 2.3 and the last two results sections \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Repository}
+The code, results, notebooks and this report are available at\\
+\url{https://github.com/gowailymarwan-sketch/Computer-Vision-Project}\\[4pt]
+\texttt{notebooks/milestone2.ipynb} is the full run and \texttt{notebooks/demo\_table2\_1.ipynb} reproduces Table 2.1 in under a minute.
+
+\end{document}

@@ -1,0 +1,11 @@
+,value
+hardware,"Colab, Tesla T4 (15.6 GB)"
+best of the three networks (VAL),resnet50 (trial6)
+tuned network TEST acc / macro-F1,0.9234 / 0.9219
+resnet50 TEST acc,0.9240
+swin_t TEST acc,0.9101
+convnext_t TEST acc,0.9316
+Milestone 1 best K-NN TEST acc,0.9041
+semantic TEST mIoU / pixel acc,0.8124 / 0.9359
+instance TEST box AP / mask AP,0.8101 / 0.8280
+pet IoU semantic / instance (TEST),0.9140 / 0.9046
